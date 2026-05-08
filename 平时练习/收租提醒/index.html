@@ -1,0 +1,650 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <meta name="description" content="收租提醒管理工具">
+    <meta name="theme-color" content="#4F46E5">
+    <title>收租提醒</title>
+    <link rel="manifest" href="manifest.json">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        bg: '#000000',
+                        card: '#1A1A1A',
+                        accent: '#4F46E5',
+                        success: '#10B981',
+                        warning: '#F59E0B',
+                        danger: '#EF4444'
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-bg text-white min-h-screen pb-24">
+
+<div class="max-w-xl mx-auto px-4 py-6">
+    <div class="flex justify-between items-center mb-6">
+        <h1 class="text-2xl font-bold">收租管理</h1>
+        <div class="flex gap-2">
+            <button onclick="shareApp()" class="py-2 px-3 rounded-lg bg-accent text-white text-sm">
+                <i class="fa fa-share-alt mr-1"></i>分享
+            </button>
+            <button onclick="exportData()" class="py-2 px-3 rounded-lg bg-card text-gray-300 text-sm">
+                <i class="fa fa-download mr-1"></i>导出
+            </button>
+        </div>
+    </div>
+
+    <div class="bg-card rounded-2xl p-5 mb-6">
+        <div class="flex justify-between items-center mb-4">
+            <h2 class="text-lg font-bold">房屋概览</h2>
+            <button onclick="openSettings()" class="text-gray-400 text-sm">
+                <i class="fa fa-cog mr-1"></i>设置
+            </button>
+        </div>
+        <div class="grid grid-cols-2 gap-3 mb-4">
+            <div class="bg-gray-800/50 rounded-xl p-4 text-center cursor-pointer hover:bg-gray-700/50" onclick="openSettings()">
+                <div class="text-xs text-gray-400 mb-1">总房屋</div>
+                <div id="totalRooms" class="text-2xl font-bold">0</div>
+            </div>
+            <div class="bg-gray-800/50 rounded-xl p-4 text-center cursor-pointer hover:bg-gray-700/50" onclick="openSettings()">
+                <div class="text-xs text-gray-400 mb-1">已出租</div>
+                <div id="rentedRooms" class="text-2xl font-bold text-success">0</div>
+            </div>
+            <div class="bg-gray-800/50 rounded-xl p-4 text-center cursor-pointer hover:bg-gray-700/50" onclick="openSettings()">
+                <div class="text-xs text-gray-400 mb-1">空房</div>
+                <div id="emptyRooms" class="text-2xl font-bold text-warning">0</div>
+            </div>
+            <div class="bg-gray-800/50 rounded-xl p-4 text-center">
+                <div class="text-xs text-gray-400 mb-1">租客数</div>
+                <div id="totalTenants" class="text-2xl font-bold">0</div>
+            </div>
+        </div>
+        <div class="border-t border-gray-700 pt-4">
+            <div class="flex justify-between items-center mb-2">
+                <span class="text-gray-400">本月租金</span>
+                <span id="monthRent" class="font-bold">¥0</span>
+            </div>
+            <div class="flex justify-between items-center mb-2">
+                <span class="text-success">已收</span>
+                <span id="paidRent" class="font-bold text-success">¥0</span>
+            </div>
+            <div class="flex justify-between items-center">
+                <span class="text-danger">未收</span>
+                <span id="unpaidRent" class="font-bold text-danger">¥0</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="flex gap-2 mb-4 overflow-x-auto pb-2">
+        <button onclick="filterTenants('all')" class="filter-btn active px-4 py-2 rounded-full text-sm whitespace-nowrap bg-accent text-white" data-filter="all">
+            全部 <span id="countAll">0</span>
+        </button>
+        <button onclick="filterTenants('paid')" class="filter-btn px-4 py-2 rounded-full text-sm whitespace-nowrap bg-gray-800 text-gray-400" data-filter="paid">
+            已缴费 <span id="countPaid" class="text-success">0</span>
+        </button>
+        <button onclick="filterTenants('unpaid')" class="filter-btn px-4 py-2 rounded-full text-sm whitespace-nowrap bg-gray-800 text-gray-400" data-filter="unpaid">
+            未缴费 <span id="countUnpaid" class="text-danger">0</span>
+        </button>
+        <button onclick="filterTenants('overdue')" class="filter-btn px-4 py-2 rounded-full text-sm whitespace-nowrap bg-gray-800 text-gray-400" data-filter="overdue">
+            逾期 <span id="countOverdue" class="text-danger">0</span>
+        </button>
+    </div>
+
+    <div id="tenantList" class="space-y-3">
+        <div class="text-center py-10 text-gray-500">暂无租客，点击下方添加</div>
+    </div>
+</div>
+
+<div class="fixed bottom-0 left-0 right-0 max-w-xl mx-auto p-4 bg-gradient-to-t from-black via-black to-transparent pt-8">
+    <button onclick="openAddModal()" class="w-full py-4 px-6 rounded-xl text-lg font-medium bg-accent text-white rounded-xl shadow-lg flex items-center justify-center">
+        <i class="fa fa-plus mr-2"></i>添加租客
+    </button>
+</div>
+
+<div id="modal" class="fixed inset-0 bg-black/90 hidden z-50">
+    <div class="h-full flex flex-col">
+        <div class="p-5 flex justify-between items-center border-b border-gray-800">
+            <h2 id="modalTitle" class="text-lg font-bold">添加租客</h2>
+            <button onclick="closeModal()" class="p-2 text-xl">✕</button>
+        </div>
+        <form id="tenantForm" class="p-5 space-y-4 flex-1 overflow-y-auto">
+            <input type="hidden" id="tenantId">
+            <div>
+                <label class="text-sm text-gray-400 block mb-2">房间号 *</label>
+                <input id="room" required placeholder="如：201室/A栋301" class="w-full bg-card border border-gray-700 rounded-lg p-4 text-white text-lg focus:border-accent focus:outline-none">
+            </div>
+            <div>
+                <label class="text-sm text-gray-400 block mb-2">租客姓名 *</label>
+                <input id="name" required placeholder="请输入租客姓名" class="w-full bg-card border border-gray-700 rounded-lg p-4 text-white text-lg focus:border-accent focus:outline-none">
+            </div>
+            <div>
+                <label class="text-sm text-gray-400 block mb-2">联系电话</label>
+                <input id="phone" placeholder="可选，方便联系" class="w-full bg-card border border-gray-700 rounded-lg p-4 text-white text-lg focus:border-accent focus:outline-none">
+            </div>
+            <div>
+                <label class="text-sm text-gray-400 block mb-2">月租金（元）*</label>
+                <input id="price" type="number" required placeholder="请输入金额" class="w-full bg-card border border-gray-700 rounded-lg p-4 text-white text-lg focus:border-accent focus:outline-none">
+            </div>
+            <div>
+                <label class="text-sm text-gray-400 block mb-2">每月缴费日 *</label>
+                <select id="day" required class="w-full bg-card border border-gray-700 rounded-lg p-4 text-white text-lg focus:border-accent focus:outline-none">
+                    <option value="1">1日</option>
+                    <option value="5">5日</option>
+                    <option value="10" selected>10日</option>
+                    <option value="15">15日</option>
+                    <option value="20">20日</option>
+                    <option value="25">25日</option>
+                    <option value="30">30日</option>
+                </select>
+            </div>
+            <div>
+                <label class="text-sm text-gray-400 block mb-2">租约到期日</label>
+                <input id="expireDate" type="date" class="w-full bg-card border border-gray-700 rounded-lg p-4 text-white text-lg focus:border-accent focus:outline-none">
+            </div>
+            <div>
+                <label class="text-sm text-gray-400 block mb-2">备注</label>
+                <textarea id="remark" rows="2" placeholder="可选，添加备注信息" class="w-full bg-card border border-gray-700 rounded-lg p-4 text-white text-lg focus:border-accent focus:outline-none resize-none"></textarea>
+            </div>
+            <div class="mt-auto pt-4">
+                <button type="submit" class="w-full py-4 px-6 rounded-xl text-lg font-medium bg-accent text-white">保存</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div id="payModal" class="fixed inset-0 bg-black/90 hidden z-50">
+    <div class="h-full flex flex-col max-w-xl mx-auto">
+        <div class="p-5 flex justify-between items-center border-b border-gray-800">
+            <h2 class="text-lg font-bold">确认缴费</h2>
+            <button onclick="closePayModal()" class="p-2 text-xl">✕</button>
+        </div>
+        <div class="p-5 space-y-4 flex-1">
+            <input type="hidden" id="payTenantId">
+            <div class="bg-card rounded-xl p-4">
+                <div class="flex items-center mb-3">
+                    <div class="w-12 h-12 bg-accent/20 rounded-full flex items-center justify-center mr-3">
+                        <i class="fa fa-home text-accent text-xl"></i>
+                    </div>
+                    <div>
+                        <div id="payRoom" class="text-lg font-bold"></div>
+                        <div id="payName" class="text-gray-400"></div>
+                    </div>
+                </div>
+                <div class="border-t border-gray-700 pt-3 mt-3">
+                    <div class="flex justify-between mb-2">
+                        <span class="text-gray-400">缴费月份</span>
+                        <span id="payMonth" class="font-medium"></span>
+                    </div>
+                    <div class="flex justify-between mb-2">
+                        <span class="text-gray-400">应缴金额</span>
+                        <span id="payPrice" class="text-2xl font-bold text-success"></span>
+                    </div>
+                </div>
+            </div>
+
+            <div>
+                <div class="text-sm text-gray-400 mb-2">历史缴费记录</div>
+                <div id="payHistory" class="space-y-2 max-h-40 overflow-y-auto"></div>
+            </div>
+        </div>
+        <div class="p-5 space-y-3">
+            <button onclick="confirmPay()" class="w-full py-4 px-6 rounded-xl text-lg font-medium bg-success text-white flex items-center justify-center">
+                <i class="fa fa-check mr-2"></i>确认已缴费
+            </button>
+            <button onclick="closePayModal()" class="w-full py-3 text-gray-400">取消</button>
+        </div>
+    </div>
+</div>
+
+<div id="historyModal" class="fixed inset-0 bg-black/90 hidden z-50">
+    <div class="h-full flex flex-col max-w-xl mx-auto">
+        <div class="p-5 flex justify-between items-center border-b border-gray-800">
+            <h2 class="text-lg font-bold">缴费记录</h2>
+            <button onclick="closeHistoryModal()" class="p-2 text-xl">✕</button>
+        </div>
+        <div class="p-5 flex-1 overflow-y-auto">
+            <div id="historyList" class="space-y-3"></div>
+        </div>
+    </div>
+</div>
+
+<div id="settingsModal" class="fixed inset-0 bg-black/90 hidden z-50">
+    <div class="h-full flex flex-col max-w-xl mx-auto">
+        <div class="p-5 flex justify-between items-center border-b border-gray-800">
+            <h2 class="text-lg font-bold">房屋设置</h2>
+            <button onclick="closeSettingsModal()" class="p-2 text-xl">✕</button>
+        </div>
+        <div class="p-5 space-y-5 flex-1">
+            <div>
+                <label class="text-sm text-gray-400 block mb-2">总房屋数</label>
+                <input id="settingsTotal" type="number" min="0" class="w-full bg-card border border-gray-700 rounded-lg p-4 text-white text-lg focus:border-accent focus:outline-none">
+            </div>
+            <div>
+                <label class="text-sm text-gray-400 block mb-2">已出租</label>
+                <input id="settingsRented" type="number" min="0" class="w-full bg-card border border-gray-700 rounded-lg p-4 text-white text-lg focus:border-accent focus:outline-none">
+            </div>
+            <div class="bg-gray-800/50 rounded-xl p-4">
+                <div class="flex justify-between items-center">
+                    <span class="text-gray-400">空房</span>
+                    <span id="settingsEmpty" class="font-bold text-warning">0</span>
+                </div>
+            </div>
+        </div>
+        <div class="p-5">
+            <button onclick="saveSettings()" class="w-full py-4 px-6 rounded-xl text-lg font-medium bg-accent text-white">保存设置</button>
+        </div>
+    </div>
+</div>
+
+<div id="toast" class="fixed top-20 left-1/2 transform -translate-x-1/2 bg-gray-800 text-white px-6 py-3 rounded-lg shadow-lg z-50 hidden"></div>
+
+<script>
+    let tenants = JSON.parse(localStorage.getItem('tenants')) || [];
+    let currentFilter = 'all';
+    let settings = JSON.parse(localStorage.getItem('settings')) || { total: 0, rented: 0 };
+
+    const monthNames = ['一月', '二月', '三月', '四月', '五月', '六月', '七月', '八月', '九月', '十月', '十一月', '十二月'];
+
+    function init() {
+        updateStats();
+        renderList();
+    }
+
+    function updateStats() {
+        const now = new Date();
+        const currentMonth = now.getMonth();
+        const currentYear = now.getFullYear();
+
+        const totalRooms = settings.total;
+        const rentedRooms = settings.rented;
+        const emptyRooms = Math.max(0, totalRooms - rentedRooms);
+
+        document.getElementById('totalRooms').innerText = totalRooms;
+        document.getElementById('rentedRooms').innerText = rentedRooms;
+        document.getElementById('emptyRooms').innerText = emptyRooms;
+        document.getElementById('totalTenants').innerText = tenants.length;
+
+        let monthRent = 0;
+        let paidRent = 0;
+        let unpaidRent = 0;
+        let paidCount = 0;
+        let unpaidCount = 0;
+        let overdueCount = 0;
+
+        tenants.forEach(t => {
+            monthRent += t.price;
+            const status = getTenantStatus(t);
+
+            if (status.isPaid) {
+                paidRent += t.price;
+                paidCount++;
+            } else {
+                unpaidRent += t.price;
+                unpaidCount++;
+                if (status.isOverdue) overdueCount++;
+            }
+        });
+
+        document.getElementById('monthRent').innerText = `¥${monthRent}`;
+        document.getElementById('paidRent').innerText = `¥${paidRent}`;
+        document.getElementById('unpaidRent').innerText = `¥${unpaidRent}`;
+
+        document.getElementById('countAll').innerText = tenants.length;
+        document.getElementById('countPaid').innerText = paidCount;
+        document.getElementById('countUnpaid').innerText = unpaidCount;
+        document.getElementById('countOverdue').innerText = overdueCount;
+    }
+
+    function getTenantStatus(t) {
+        const now = new Date();
+        const currentMonth = now.getMonth();
+        const currentYear = now.getFullYear();
+
+        const dueDate = new Date(currentYear, currentMonth, t.day);
+        if (dueDate < now) dueDate.setMonth(dueDate.getMonth() + 1);
+
+        const lastPay = t.lastPay ? new Date(t.lastPay) : null;
+        const isPaid = lastPay && lastPay.getMonth() === currentMonth && lastPay.getFullYear() === currentYear;
+
+        const daysUntilDue = Math.ceil((dueDate - now) / 86400000);
+        const isOverdue = daysUntilDue < 0;
+
+        return { isPaid, daysUntilDue, isOverdue, dueDate };
+    }
+
+    function renderList() {
+        const list = document.getElementById('tenantList');
+        let filteredTenants = [...tenants];
+
+        if (currentFilter === 'paid') {
+            filteredTenants = filteredTenants.filter(t => getTenantStatus(t).isPaid);
+        } else if (currentFilter === 'unpaid') {
+            filteredTenants = filteredTenants.filter(t => !getTenantStatus(t).isPaid);
+        } else if (currentFilter === 'overdue') {
+            filteredTenants = filteredTenants.filter(t => getTenantStatus(t).isOverdue);
+        }
+
+        if (!filteredTenants.length) {
+            list.innerHTML = '<div class="text-center py-10 text-gray-500">暂无租客</div>';
+            return;
+        }
+
+        list.innerHTML = filteredTenants.map(t => {
+            const status = getTenantStatus(t);
+            const statusClass = status.isPaid ? 'bg-success/20 text-success' :
+                               status.isOverdue ? 'bg-danger/20 text-danger' :
+                               'bg-warning/20 text-warning';
+            const statusText = status.isPaid ? '已缴费' :
+                              status.isOverdue ? `逾期${Math.abs(status.daysUntilDue)}天` :
+                              status.daysUntilDue === 0 ? '今日到期' : `剩${status.daysUntilDue}天`;
+
+            const lastPayText = t.lastPay ? formatDate(new Date(t.lastPay)) : '未缴费';
+            const expireText = t.expireDate ? formatExpireDate(t.expireDate) : '未设置';
+            const remarkText = t.remark ? `<div class="text-xs text-gray-500 mt-2"><i class="fa fa-sticky-note-o mr-1"></i>${t.remark}</div>` : '';
+
+            return `
+            <div class="bg-card rounded-xl p-4">
+                <div class="flex justify-between items-start mb-2">
+                    <div class="flex items-center">
+                        <div class="w-12 h-12 bg-accent/20 rounded-full flex items-center justify-center mr-3">
+                            <i class="fa fa-home text-accent text-lg"></i>
+                        </div>
+                        <div>
+                            <div class="text-lg font-bold">${t.room}</div>
+                            <div class="text-gray-400 text-sm">${t.name}</div>
+                        </div>
+                    </div>
+                    <span class="px-3 py-1 rounded-full text-sm font-medium ${statusClass}">
+                        ${statusText}
+                    </span>
+                </div>
+                ${remarkText}
+
+                <div class="grid grid-cols-4 gap-2 mb-3 text-sm">
+                    <div class="bg-gray-800/50 rounded-lg p-2 text-center">
+                        <div class="text-gray-400 text-xs">月租金</div>
+                        <div class="font-bold text-success">¥${t.price}</div>
+                    </div>
+                    <div class="bg-gray-800/50 rounded-lg p-2 text-center">
+                        <div class="text-gray-400 text-xs">缴费日</div>
+                        <div class="font-medium">${t.day}日</div>
+                    </div>
+                    <div class="bg-gray-800/50 rounded-lg p-2 text-center">
+                        <div class="text-gray-400 text-xs">到期日</div>
+                        <div class="font-medium text-xs">${expireText}</div>
+                    </div>
+                    <div class="bg-gray-800/50 rounded-lg p-2 text-center">
+                        <div class="text-gray-400 text-xs">上次缴费</div>
+                        <div class="font-medium text-xs">${lastPayText}</div>
+                    </div>
+                </div>
+
+                <div class="flex gap-2">
+                    <button onclick="openPayModal('${t.id}')" class="flex-1 py-3 rounded-xl bg-success text-white font-medium flex items-center justify-center">
+                        <i class="fa fa-check mr-1"></i>缴费
+                    </button>
+                    <button onclick="openHistory('${t.id}')" class="py-3 px-4 rounded-xl bg-gray-800 text-gray-300">
+                        <i class="fa fa-history"></i>
+                    </button>
+                    <button onclick="openEditModal('${t.id}')" class="py-3 px-4 rounded-xl bg-gray-800 text-gray-300">
+                        <i class="fa fa-edit"></i>
+                    </button>
+                    <button onclick="deleteTenant('${t.id}')" class="py-3 px-4 rounded-xl bg-gray-800 text-danger">
+                        <i class="fa fa-trash"></i>
+                    </button>
+                </div>
+            </div>`;
+        }).join('');
+    }
+
+    function formatDate(date) {
+        return `${date.getMonth() + 1}月${date.getDate()}日`;
+    }
+
+    function formatExpireDate(dateStr) {
+        const date = new Date(dateStr);
+        const now = new Date();
+        const diffDays = Math.ceil((date - now) / 86400000);
+        if (diffDays < 0) return '已到期';
+        if (diffDays <= 30) return `${diffDays}天后`;
+        return `${date.getMonth() + 1}/${date.getDate()}`;
+    }
+
+    function filterTenants(filter) {
+        currentFilter = filter;
+        document.querySelectorAll('.filter-btn').forEach(btn => {
+            if (btn.dataset.filter === filter) {
+                btn.classList.remove('bg-gray-800', 'text-gray-400');
+                btn.classList.add('bg-accent', 'text-white');
+            } else {
+                btn.classList.remove('bg-accent', 'text-white');
+                btn.classList.add('bg-gray-800', 'text-gray-400');
+            }
+        });
+        renderList();
+    }
+
+    function openSettings() {
+        document.getElementById('settingsTotal').value = settings.total;
+        document.getElementById('settingsRented').value = settings.rented;
+        document.getElementById('settingsEmpty').innerText = Math.max(0, settings.total - settings.rented);
+        document.getElementById('settingsModal').style.display = 'block';
+    }
+
+    function closeSettingsModal() {
+        document.getElementById('settingsModal').style.display = 'none';
+    }
+
+    function saveSettings() {
+        const total = parseInt(document.getElementById('settingsTotal').value) || 0;
+        const rented = parseInt(document.getElementById('settingsRented').value) || 0;
+        settings = { total, rented };
+        localStorage.setItem('settings', JSON.stringify(settings));
+        updateStats();
+        closeSettingsModal();
+        showToast('设置已保存');
+    }
+
+    document.getElementById('settingsTotal').oninput = function() {
+        const total = parseInt(this.value) || 0;
+        const rented = parseInt(document.getElementById('settingsRented').value) || 0;
+        document.getElementById('settingsEmpty').innerText = Math.max(0, total - rented);
+    };
+
+    document.getElementById('settingsRented').oninput = function() {
+        const total = parseInt(document.getElementById('settingsTotal').value) || 0;
+        const rented = parseInt(this.value) || 0;
+        document.getElementById('settingsEmpty').innerText = Math.max(0, total - rented);
+    };
+
+    function openAddModal() {
+        document.getElementById('modalTitle').innerText = '添加租客';
+        document.getElementById('tenantForm').reset();
+        document.getElementById('tenantId').value = '';
+        document.getElementById('modal').style.display = 'block';
+    }
+
+    function openEditModal(id) {
+        const t = tenants.find(x => x.id === id);
+        if (!t) return;
+
+        document.getElementById('modalTitle').innerText = '编辑租客';
+        document.getElementById('tenantId').value = t.id;
+        document.getElementById('room').value = t.room || '';
+        document.getElementById('name').value = t.name;
+        document.getElementById('phone').value = t.phone || '';
+        document.getElementById('price').value = t.price;
+        document.getElementById('day').value = t.day;
+        document.getElementById('expireDate').value = t.expireDate || '';
+        document.getElementById('remark').value = t.remark || '';
+        document.getElementById('modal').style.display = 'block';
+    }
+
+    function closeModal() {
+        document.getElementById('modal').style.display = 'none';
+    }
+
+    document.getElementById('tenantForm').onsubmit = function(e) {
+        e.preventDefault();
+        const id = document.getElementById('tenantId').value || Date.now().toString();
+        const data = {
+            id,
+            room: document.getElementById('room').value,
+            name: document.getElementById('name').value,
+            phone: document.getElementById('phone').value,
+            price: +document.getElementById('price').value,
+            day: +document.getElementById('day').value,
+            expireDate: document.getElementById('expireDate').value,
+            remark: document.getElementById('remark').value,
+            lastPay: tenants.find(t => t.id === id)?.lastPay || null,
+            history: tenants.find(t => t.id === id)?.history || []
+        };
+
+        const i = tenants.findIndex(t => t.id === id);
+        if (i >= 0) {
+            tenants[i] = data;
+        } else {
+            tenants.unshift(data);
+        }
+
+        save();
+        updateStats();
+        renderList();
+        closeModal();
+        showToast(id ? '租客信息已更新' : '租客添加成功');
+    };
+
+    function openPayModal(id) {
+        const t = tenants.find(x => x.id === id);
+        if (!t) return;
+
+        const now = new Date();
+        document.getElementById('payTenantId').value = id;
+        document.getElementById('payRoom').innerText = t.room;
+        document.getElementById('payName').innerText = t.name;
+        document.getElementById('payMonth').innerText = `${now.getFullYear()}年${monthNames[now.getMonth()]}`;
+        document.getElementById('payPrice').innerText = `¥${t.price}`;
+
+        const historyDiv = document.getElementById('payHistory');
+        const history = (t.history || []).slice(-5).reverse();
+
+        if (history.length) {
+            historyDiv.innerHTML = history.map(h => `
+                <div class="bg-gray-800/50 rounded-lg p-3 flex justify-between items-center">
+                    <span class="text-gray-400">${h.date}</span>
+                    <span class="text-success font-medium">¥${h.amount}</span>
+                </div>
+            `).join('');
+        } else {
+            historyDiv.innerHTML = '<div class="text-gray-500 text-sm">暂无缴费记录</div>';
+        }
+
+        document.getElementById('payModal').style.display = 'block';
+    }
+
+    function closePayModal() {
+        document.getElementById('payModal').style.display = 'none';
+    }
+
+    function confirmPay() {
+        const id = document.getElementById('payTenantId').value;
+        const t = tenants.find(x => x.id === id);
+        if (!t) return;
+
+        const now = new Date();
+        const payDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+
+        if (!t.history) t.history = [];
+        t.history.unshift({ date: payDate, amount: t.price });
+        t.lastPay = payDate;
+
+        save();
+        updateStats();
+        renderList();
+        closePayModal();
+        showToast('缴费确认成功！');
+    }
+
+    function openHistory(id) {
+        const t = tenants.find(x => x.id === id);
+        if (!t) return;
+
+        document.getElementById('historyList').innerHTML = (t.history || []).map(h => `
+            <div class="bg-card rounded-xl p-4 flex justify-between items-center">
+                <div>
+                    <div class="font-medium">${h.date}</div>
+                    <div class="text-gray-400 text-sm">${t.room} - ${t.name}</div>
+                </div>
+                <div class="text-success font-bold text-lg">¥${h.amount}</div>
+            </div>
+        `).join('') || '<div class="text-center py-10 text-gray-500">暂无缴费记录</div>';
+
+        document.getElementById('historyModal').style.display = 'block';
+    }
+
+    function closeHistoryModal() {
+        document.getElementById('historyModal').style.display = 'none';
+    }
+
+    function deleteTenant(id) {
+        if (!confirm('确定删除该租客？')) return;
+        tenants = tenants.filter(t => t.id !== id);
+        save();
+        updateStats();
+        renderList();
+        showToast('租客已删除');
+    }
+
+    function save() {
+        localStorage.setItem('tenants', JSON.stringify(tenants));
+    }
+
+    function showToast(msg) {
+        const toast = document.getElementById('toast');
+        toast.innerText = msg;
+        toast.classList.remove('hidden');
+        setTimeout(() => toast.classList.add('hidden'), 2000);
+    }
+
+    function exportData() {
+        if (!tenants.length) {
+            showToast('暂无数据可导出');
+            return;
+        }
+        const blob = new Blob([JSON.stringify({ tenants, settings }, null, 2)], { type: 'application/json' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `收租数据_${new Date().toISOString().split('T')[0]}.json`;
+        a.click();
+        showToast('数据导出成功');
+    }
+
+    function shareApp() {
+        const url = window.location.href;
+        if (navigator.share) {
+            navigator.share({
+                title: '收租提醒',
+                text: '发现一个好用的收租管理工具！',
+                url: url
+            });
+        } else {
+            navigator.clipboard.writeText(url);
+            showToast('链接已复制到剪贴板');
+        }
+    }
+
+    init();
+
+    if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('sw.js');
+    }
+</script>
+</body>
+</html>
